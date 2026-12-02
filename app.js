@@ -43,7 +43,34 @@
     tos: f1(D.lettura.toscana.pct), n_int: f0(D.lettura.toscana.n),
     'on.ms_onl': f1(D.online.ms), 'on.onl': f1(D.online.tosc),
     'q.rango': f0(D.qdv.rango), 'q.rho': signed2(D.qdv.rho),
+    'tur.rango': f0(D.turismo.rango), 'tur.n': f0(D.turismo.n),
   };
+  {
+    const R = D.ricette, di = id => R.ricette.find(r => r.id === id);
+    const volte = ['cartolerie', 'edicole_cartolerie'].map(id => 1 / di(id).rapporto_mediano);
+    Object.assign(V, {
+      'ric.n': f0(R.province), 'ric.med_usati': f2(di('usati').rapporto_mediano), 'ric.ms_usati': f2(di('usati').ms_rapporto),
+      'ric.ms_editori': f2(di('editori').ms_rapporto), 'ric.stima': f1(R.pesata.ms_stima_per_100k), 'ric.sole': f1(R.pesata.ms_sole_per_100k),
+      'ric.volte_min': f0(d3.min(volte)), 'ric.volte_max': f0(d3.max(volte)), 'ric.cartolerie': f0(R.ms.cartolerie),
+    });
+  }
+  const TERR = D.territorio;
+  const TERR_ID = {
+    'Librerie': 'lib', 'Ristoranti': 'rist', 'Negozi al dettaglio': 'neg', 'Banchi ambulanti': 'amb', 'Persone per impresa': 'pers',
+    'Reddito disponibile': 'redd', 'Tasso di occupazione': 'occ', 'Lavoratori in proprio': 'prop', 'Laureati': 'laur', 'Almeno il diploma': 'dipl',
+    'Spettacoli': 'spett', 'Musei': 'musei', 'Case non occupate': 'case', 'Saldo dei pendolari': 'saldo', 'Notti dei turisti': 'notti',
+  };
+  const fmtDec = (v, dec) => loc.format(`,.${dec}f`)(v);
+  TERR.voci.forEach(v => {
+    const k = 't.' + TERR_ID[v.nome];
+    V[k + '.v'] = fmtDec(v.valore, v.dec); V[k + '.m'] = fmtDec(v.mediana, v.dec); V[k + '.p'] = f0(v.posto);
+  });
+  Object.assign(V, {
+    'terr.abitanti': f0(Math.round(TERR.abitanti / 1000) * 1000), 'terr.comuni': f0(TERR.comuni),
+    'terr.neg_piu': f0(Math.round(TERR.negozi_in_piu / 10) * 10), 'terr.amb_piu': f0(Math.round(TERR.ambulanti_in_piu / 10) * 10),
+    'can.ms': f1(D.canali.libreria_ms), 'can.tosc': f1(D.canali.libreria_tosc),
+    'st.r2001': f0(ST.serie.find(s => s.anno === 2001).rango),
+  });
   D.lettura.reti.forEach(r => { V['lett.' + r.nome] = f1(r.pct); });
   {
     const S = D.lunigiana.stats, P = D.lunigiana.pontremoli;
@@ -168,6 +195,115 @@
       }
       testo(gr, 'tl val', fine + 8, by + 15, r.val);
     });
+  }
+
+  /* ---------- ritratto della provincia: il posto di Massa-Carrara su quindici indicatori ---------- */
+  function buildTerritorio(svg, w, h, ui) {
+    const voci = D.territorio.voci, gruppi = ['negozi', 'soldi', 'cultura', 'case'];
+    const stretto = w < 520;
+    // sul telefono il margine segue il nome piu' lungo, cosi' nessuno esce dal bordo
+    const prova = testo(svg, 'rowname', 0, 0, '');
+    const lungo = d3.max(voci, v => prova.text(v.nome).node().getComputedTextLength());
+    prova.remove();
+    const m = { l: stretto ? Math.ceil(lungo) + 12 : 178, r: stretto ? 34 : 78, t: 34, b: 8 };
+    const iw = w - m.l - m.r;
+    const stacco = Math.max(6, Math.min(14, h * 0.025));
+    const passo = Math.min(34, (h - m.t - m.b - stacco * (gruppi.length - 1)) / voci.length);
+    const alto = passo * voci.length + stacco * (gruppi.length - 1);
+    const y0 = m.t + Math.max(0, (h - m.t - m.b - alto) / 2);
+    const g = svg.append('g').attr('transform', `translate(${m.l},${y0})`);
+    const x = d3.scaleLinear().domain([0, 1]).range([6, iw - 6]);
+
+    // il centro della riga di fondo e' la posizione mediana
+    g.append('line').attr('class', 'nat').attr('x1', x(0.5)).attr('x2', x(0.5)).attr('y1', -6).attr('y2', alto);
+    testo(g, 't', x(0), -18, stretto ? 'più basso' : 'valore più basso');
+    testo(g, 't', x(1), -18, stretto ? 'più alto' : 'valore più alto', 'end');
+    testo(g, 't', x(0.5), -18, 'metà', 'middle');
+
+    const righe = voci.map((v, i) => {
+      const y = i * passo + gruppi.indexOf(v.gruppo) * stacco, cy = y + passo / 2;
+      const gr = g.append('g').datum(v);
+      testo(gr, 'rowname', -10, cy + 3.5, v.nome, 'end');
+      gr.append('line').attr('class', 'filo').attr('x1', 0).attr('x2', iw).attr('y1', cy).attr('y2', cy);
+      const px = x((v.n - v.posto) / (v.n - 1));
+      gr.append('line').attr('class', 'conn2').attr('x1', x(0.5)).attr('x2', px).attr('y1', cy).attr('y2', cy);
+      gr.append('circle').attr('class', 'dot dot-ms').attr('r', stretto ? 5 : 6).attr('cx', px).attr('cy', cy);
+      testo(gr, 'tl', iw + 8, cy + 4, stretto ? `${v.posto}ª` : `${v.posto}ª su ${v.n}`);
+      suggerimento(gr.append('rect').datum(v).attr('x', -m.l).attr('y', y).attr('width', w).attr('height', passo).attr('fill', 'transparent'), ui, svg,
+        d => `<b>${d.nome}</b><br>Massa-Carrara: ${fmtDec(d.valore, d.dec)} ${d.unita}<br>Provincia mediana: ${fmtDec(d.mediana, d.dec)}<br>${d.posto}ª su ${d.n} dal valore più alto<br>${d.fonte}`);
+      return gr;
+    });
+
+    const frasi = [
+      'Commercio: Massa-Carrara è in alto per librerie, ristoranti, negozi e banchi ambulanti, in basso per persone per impresa.',
+      'Soldi e lavoro: reddito sotto la metà, occupazione a metà classifica, lavoratori in proprio un poco sopra.',
+      'Cultura: laureati e diplomati sopra la metà, spettacoli e musei sotto.',
+      'Case e spostamenti: case non occupate sopra la metà, saldo dei pendolari in fondo, notti dei turisti a metà.',
+      'La posizione di Massa-Carrara su quindici indicatori: alcuni molto in alto, altri molto in basso.',
+    ];
+    return {
+      update(s, animate) {
+        const d = dur(animate);
+        righe.forEach(gr => fade(gr, s >= 4 || gr.datum().gruppo === gruppi[s] ? 1 : 0.25, d));
+        svg.attr('aria-label', frasi[s]);
+        setLegend(ui.legend, [{ cls: 'sw-dot c1', text: MSN }, { cls: 'sw-line med', text: 'Metà classifica' }]);
+      },
+    };
+  }
+
+  /* ---------- scena 6: cinque ricette di codici, nessuna torna ---------- */
+  function buildRicette(svg, w, h, ui) {
+    const R = D.ricette, righe = R.ricette;
+    const gA = svg.append('g'), gB = svg.append('g');
+    const stretto = w < 430;
+    const m = { l: 8, r: stretto ? 30 : 44, t: 34, b: 40 }, iw = w - m.l - m.r;
+    const passo = Math.min(84, (h - m.t - m.b) / righe.length), alto = passo * righe.length;
+    const y0 = Math.max(m.t, (h - alto - m.b + m.t) / 2);
+    const g = gA.append('g').attr('transform', `translate(${m.l},${y0})`);
+    // scala logaritmica: 0,5 e 2 stanno alla stessa distanza da 1
+    const x = d3.scaleLog().domain([stretto ? 0.07 : 0.1, 2.6]).range([0, iw]);
+    testo(g, 't', 0, -18, stretto ? 'Numero del Sole diviso la ricetta' : 'Numero del Sole 2012 diviso la ricetta (scala logaritmica)');
+    [0.1, 0.25, 0.5, 2].forEach(v => {
+      g.append('line').attr('class', 'grid').attr('x1', x(v)).attr('x2', x(v)).attr('y1', 0).attr('y2', alto);
+      testo(g, 't', x(v), alto + 16, loc.format('~g')(v), 'middle');
+    });
+    g.append('line').attr('class', 'nat-forte').attr('x1', x(1)).attr('x2', x(1)).attr('y1', -6).attr('y2', alto);
+    testo(g, 'tl', x(1), alto + 16, '1', 'middle');
+    testo(g, 't', x(1), alto + 30, 'stesso numero', 'middle');
+
+    const gMed = g.append('g'), gMs = g.append('g');
+    righe.forEach((r, i) => {
+      const y = i * passo, cy = y + passo * 0.66;
+      testo(g, 'rowname', 0, y + passo * 0.32, r.nome);
+      g.append('line').attr('class', 'filo').attr('x1', 0).attr('x2', iw).attr('y1', cy).attr('y2', cy);
+      const info = () => `<b>${r.nome}</b><br>Massa-Carrara: ${f2(r.ms_rapporto)}<br>Provincia mediana: ${f2(r.rapporto_mediano)}`;
+      const vicini = Math.abs(x(r.ms_rapporto) - x(r.rapporto_mediano)) < 66;
+      const msADestra = r.ms_rapporto >= r.rapporto_mediano;
+      suggerimento(gMed.append('circle').datum(r).attr('class', 'dot-anello').attr('r', 6).attr('cx', x(r.rapporto_mediano)).attr('cy', cy), ui, svg, info);
+      testo(gMed, 't val-med', x(r.rapporto_mediano) + (vicini && msADestra ? -10 : 10), cy + 4, f2(r.rapporto_mediano), vicini && msADestra ? 'end' : 'start');
+      suggerimento(gMs.append('circle').datum(r).attr('class', 'dot dot-ms').attr('r', 6).attr('cx', x(r.ms_rapporto)).attr('cy', cy), ui, svg, info);
+      testo(gMs, 'tl', x(r.ms_rapporto) + (vicini && !msADestra ? -10 : 10), cy + 4, f2(r.ms_rapporto), vicini && !msADestra ? 'end' : 'start');
+    });
+
+    // ultimo passo: la combinazione pesata che va meglio per le altre province
+    barreNominate(gB.append('g').attr('transform', `translate(8,${Math.max(0, h * 0.12)})`), [
+      { l: 'Previsto dai codici', sub: 'pesi scelti sulle altre province', v: R.pesata.ms_stima_per_100k, val: f1(R.pesata.ms_stima_per_100k), cls: 'bar-ns' },
+      { l: 'Il Sole 24 Ore, 2012', sub: 'Massa-Carrara, ogni 100 mila abitanti', v: R.pesata.ms_sole_per_100k, val: f1(R.pesata.ms_sole_per_100k), cls: 'dot-ms' },
+    ], w - 16, h * 0.76, R.pesata.ms_sole_per_100k, ui, svg);
+
+    return {
+      update(s, animate) {
+        const d = dur(animate);
+        fade(gA, s <= 2 ? 1 : 0, d); fade(gB, s === 3 ? 1 : 0, d);
+        gA.style('pointer-events', s <= 2 ? null : 'none');
+        fade(gMed, s >= 1 ? 1 : 0, d); fade(gMs, s >= 2 ? 1 : 0, d);
+        svg.attr('aria-label', s === 3
+          ? `Per Massa-Carrara la combinazione di codici prevede ${f1(R.pesata.ms_stima_per_100k)} librerie ogni 100 mila abitanti, Il Sole ne dava ${f1(R.pesata.ms_sole_per_100k)}.`
+          : 'Rapporto tra il numero del Sole e cinque combinazioni di codici, per Massa-Carrara e per la provincia mediana. Nessuna combinazione porta entrambi a 1.');
+        setLegend(ui.legend, s === 3 ? [] : s === 2 ? [{ cls: 'sw-dot c1', text: MSN }, { cls: 'sw-anello', text: 'Provincia mediana' }]
+          : s === 1 ? [{ cls: 'sw-anello', text: 'Provincia mediana' }] : []);
+      },
+    };
   }
 
   /* ---------- scena 1: il primato 2012-2025 ---------- */
@@ -912,8 +1048,14 @@
   table('tbl-lun', ['Comune', 'Abitanti (Istat 2025)', 'Librerie OpenStreetMap', 'Librerie con la verifica', 'Libreria più vicina, OSM (km)', 'Libreria più vicina, verificata (km)', 'Controllato a mano'],
     [...D.lunigiana.comuni].sort((a, b) => b.pop - a.pop).map(c => [c.nome, f0(c.pop), c.osm, c.ver, f1(c.d_osm), f1(c.d_ver), c.controllato ? 'sì' : 'no']));
 
+  table('tbl-terr', ['Indicatore', MSN, 'Provincia mediana', 'Unità', 'Posizione (1ª = valore più alto)', 'Fonte e anno'],
+    D.territorio.voci.map(v => [v.nome, fmtDec(v.valore, v.dec), fmtDec(v.mediana, v.dec), v.unita, `${v.posto}ª su ${v.n}`, v.fonte]));
+
+  table('tbl-ricette',['Ricetta (censimento 2011)', 'Sedi a Massa-Carrara', 'Per 100 mila', 'Sole ÷ ricetta, Massa-Carrara', 'Sole ÷ ricetta, provincia mediana', 'Errore mediano'],
+    D.ricette.ricette.map(r => [r.nome, f0(r.ms_unita), f1(r.ms_per_100k), f2(r.ms_rapporto), f2(r.rapporto_mediano), f0(r.errore_mediano_pct) + '%']));
+
   /* ---------- scrollytelling ---------- */
-  const builders = { rank: buildRank, storia: buildStoria, assorb: buildAssorb, nasce: buildNasce, istat: buildIstat, persone: buildPersone,
+  const builders = { rank: buildRank, storia: buildStoria, assorb: buildAssorb, nasce: buildNasce, istat: buildIstat, persone: buildPersone, ricette: buildRicette, territorio: buildTerritorio,
     reading: buildReading, libraries: buildLibraries, qdv: buildQdv, lunigiana: buildLunigiana };
   const scrollies = [...document.querySelectorAll('.scrolly')].map(sec => {
     const chart = mountChart(sec, builders[sec.dataset.chart]);

@@ -207,7 +207,7 @@ code { font-family: var(--mono); font-size: 0.95em; color: var(--ink-hi); }
 .chapter { padding-top: clamp(40px, 8vh, 88px); }
 .chapter-head { padding: 0 32px 20px; }
 .chapter h2 { font: 700 clamp(1.3rem, 3.4vw, 2rem)/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-hi); margin: 0; }
-.lede2 { font: 400 13px/1.8 var(--mono); max-width: 60ch; margin: 14px 0 0; color: var(--ink2); }
+.lede2 { font: 400 13px/1.8 var(--mono); margin: 14px 0 0; color: var(--ink2); }
 
 .scrolly { display: grid; grid-template-columns: minmax(0, 1fr); padding: 0 32px; }
 .figure-wrap { position: sticky; top: 0; align-self: start; z-index: 2; height: 60vh; padding: 8px 0; background: var(--bg); display: flex; }
@@ -233,7 +233,7 @@ code { font-family: var(--mono); font-size: 0.95em; color: var(--ink-hi); }
 .steps { position: relative; z-index: 1; }
 .steps { counter-reset: s; }
 .step { counter-increment: s; min-height: 72vh; padding: 20px 0 8px; }
-.step p { margin: 0; max-width: 40ch; padding: 0; color: var(--ink2); transition: color 0.3s, opacity 0.3s; }
+.step p { margin: 0; width: 100%; padding: 0; color: var(--ink2); transition: color 0.3s, opacity 0.3s; }
 .step p::before {
   content: "// " counter(s, decimal-leading-zero); display: block; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
   font-size: 10.5px; letter-spacing: 0.2em; color: var(--dimmer);
@@ -333,7 +333,7 @@ svg text { font-family: var(--mono); }
 .com-hi { fill: none; stroke: var(--c1); stroke-width: 2.5; stroke-linejoin: round; }
 
 /* ---------- righe di testo e finale ---------- */
-.riga { margin: 28px 0 0; padding: 0 32px; max-width: 64ch; }
+.riga { margin: 28px 0 0; padding: 0 32px; }
 .tre { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 0 32px; }
 .carta { border: 1px solid var(--border); padding: 20px; }
 .carta h3 { font: 700 11px var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--c1); margin: 0 0 12px; }
@@ -341,6 +341,25 @@ svg text { font-family: var(--mono); }
 @media (min-width: 860px) { .tre { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .finale { padding-bottom: 24px; }
 .step a { color: var(--ink2); }
+
+/* ---------- appunti di indagine, finale e ricette ---------- */
+.appunti { margin: clamp(48px, 10vh, 112px) 0 0; padding: 24px 32px 0; border-top: 1px solid var(--border); }
+.appunti p { margin: 0 0 20px; font-size: clamp(14.5px, 1.15vw, 18px); line-height: 1.9; color: var(--ink); }
+.appunti p:last-child { margin-bottom: 0; }
+.appunti .appunti-testa { font-size: 10.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--c1); }
+.appunti:first-of-type { border-top: 0; }
+.appunti a { color: var(--ink-hi); }
+.tbl.contatori, .tbl.sospetti { margin: 0 32px; max-height: none; font-size: 12px; line-height: 1.6; }
+.tbl.contatori th, .tbl.contatori td, .tbl.sospetti th, .tbl.sospetti td { white-space: normal; text-align: left; vertical-align: top; }
+.tbl.contatori td:nth-child(3) { color: var(--c1); font-weight: 700; }
+.tbl.sospetti td:last-child { color: var(--ink-hi); }
+.chiusa { margin: 32px 0 0; padding: 0 32px; }
+.chiusa p { margin: 0 0 20px; font-size: clamp(14.5px, 1.15vw, 18px); line-height: 1.9; }
+.chiusa .fiocco { margin: 28px 0 0; padding: 20px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: clamp(1.1rem, 2.4vw, 1.5rem); font-weight: 700; line-height: 1.5; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-hi); }
+.sottotitolo { margin: 40px 0 14px; padding: 0 32px; font: 700 11px var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-hi); }
+.dot-anello { fill: var(--surface); stroke: var(--ink); stroke-width: 2; }
+.sw-anello { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); }
+.val-med { font-size: 11px; }
 
 /* ---------- tabelle dei dati ---------- */
 .tabella { margin: 28px 0 0; padding: 0 32px; font-size: 11.5px; line-height: 1.55; }
@@ -402,7 +421,11 @@ svg text { font-family: var(--mono); }
 .note { font-size: 11.5px; color: var(--ink2); line-height: 1.7; }
 footer { max-width: 760px; padding: 24px 32px 72px; border-top: 1px solid var(--border); margin: 64px 32px 0; }
 @media (max-width: 859px) {
-  .hero-pin, .toc, .chapter-head, .scrolly, .tabella, .mappa, .mappa-note, .metodo, .riga, .tre { padding-left: 16px; padding-right: 16px; }
+  .hero-pin, .toc, .chapter-head, .scrolly, .tabella, .mappa, .mappa-note, .metodo, .riga, .tre, .chiusa, .sottotitolo { padding-left: 16px; padding-right: 16px; }
+  .appunti { padding-left: 16px; padding-right: 16px; }
+  .appunti p, .chiusa p { font-size: 14px; line-height: 1.85; }
+  .tbl.contatori, .tbl.sospetti { margin: 0 16px; font-size: 11px; }
+  .tbl.contatori th, .tbl.contatori td, .tbl.sospetti th, .tbl.sospetti td { padding: 6px 7px; hyphens: auto; }
   .cue { left: 16px; }
   footer { margin: 48px 16px 0; padding-left: 0; padding-right: 0; }
 }
