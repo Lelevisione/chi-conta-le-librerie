@@ -1,0 +1,20 @@
+Courier Prime, copia locale per far funzionare il sito senza connessione e senza chiamare Google.
+
+File: CourierPrime-{Regular,Bold,Italic,BoldItalic}-{latin,latin-ext}.woff2 (8 file, formato WOFF2, versione v11 di Google Fonts).
+Scaricati il 7 novembre 2026 da https://fonts.gstatic.com/s/courierprime/v11/ (gli indirizzi sono nel CSS di
+https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700).
+I due sottoinsiemi (latin e latin-ext) si caricano solo se la pagina usa quei caratteri (unicode-range, come nel CSS di Google).
+
+Impronte SHA-256 (primi 12 caratteri):
+  CourierPrime-Regular-latin.woff2        F09844E1F4FE
+  CourierPrime-Regular-latin-ext.woff2    EFBEA074E3D8
+  CourierPrime-Bold-latin.woff2           5C7AE1CC9AAE
+  CourierPrime-Bold-latin-ext.woff2       B7CE6854B908
+  CourierPrime-Italic-latin.woff2         84F91615090E
+  CourierPrime-Italic-latin-ext.woff2     A47DECE624BF
+  CourierPrime-BoldItalic-latin.woff2     8531294532E7
+  CourierPrime-BoldItalic-latin-ext.woff2 D232930910D6
+
+Licenza: SIL Open Font License 1.1, testo completo in OFL.txt (preso da https://github.com/quoteunquoteapps/CourierPrime).
+Copyright 2015 The Courier Prime Project Authors. La licenza consente di incorporare e ridistribuire il font con il sito,
+purché il testo della licenza resti accanto ai file e il font non sia venduto da solo.
