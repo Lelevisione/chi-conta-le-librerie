@@ -29,9 +29,13 @@
   const MSN = 'Massa-Carrara';
   const ST = D.storia, IS = D.istat, N = D.nasce;
   const prima = ST.serie.filter(s => s.anno <= 2001), dopo = ST.serie.filter(s => s.anno >= 2012);
+  const picco = dopo[d3.maxIndex(dopo, s => s.valore)];
+  const seconda = d3.greatest(D.qdv.scatter.filter(p => p.nome !== MSN), p => p.librerie);
   const n_di = a => D.conteggi.find(c => c.anno === a);
   const V = {
     edizioni: f0(dopo.length), 'ms25.rate': f1(last(dopo).valore), med25: f1(last(dopo).mediana), n_prov: f0(D.qdv.n),
+    'picco.anno': String(picco.anno), 'picco.rate': f1(picco.valore), calo: f0((1 - last(dopo).valore / picco.valore) * 100) + '%',
+    'sec.nome': seconda.nome, 'sec.rate': f1(seconda.librerie),
     'st.min': f0(d3.min(prima, s => s.rango)), 'st.max': f0(d3.max(prima, s => s.rango)), 'st.v2001': f1(ST.salto.ms_2001),
     'st.v2012': f1(ST.salto.ms_2012), 'st.n': f0(ST.salto.province), 'st.diff': signed1(ST.salto.ms_differenza), 'st.med': signed1(ST.salto.differenza_mediana),
     n21: f0(n_di(2021).n), n25: f0(n_di(2025).n),
@@ -39,21 +43,12 @@
     'is.sc_med': f0(IS.scarto.mediana) + '%', 'is.sc_ms': f0(IS.scarto.ms) + '%', 'is.cens': f0(IS.censimento.unita), 'is.cens100k': f0(IS.censimento.per100k),
     'is.ultimo': f0(IS.ultimo.unita), 'is.addetti': f0(IS.ms.addetti), 'is.per_unita': f1(IS.ms.per_unita), 'is.it_per_unita': f1(IS.ms.italia_per_unita),
     'is.posto_addetti': f0(IS.ms.posto_addetti), 'is.min': f0(IS.posti_serie[0]), 'is.max': f0(IS.posti_serie[1]),
-    'is.amin': f0(IS.posti_addetti_serie[0]), 'is.amax': f0(IS.posti_addetti_serie[1]), ver: f0(N.verificate), dubbi: f0(N.dubbie), osm: f0(N.osm),
+    'is.amin': f0(IS.posti_addetti_serie[0]), 'is.amax': f0(IS.posti_addetti_serie[1]),
     tos: f1(D.lettura.toscana.pct), n_int: f0(D.lettura.toscana.n),
     'on.ms_onl': f1(D.online.ms), 'on.onl': f1(D.online.tosc),
     'q.rango': f0(D.qdv.rango), 'q.rho': signed2(D.qdv.rho),
     'tur.rango': f0(D.turismo.rango), 'tur.n': f0(D.turismo.n),
   };
-  {
-    const R = D.ricette, di = id => R.ricette.find(r => r.id === id);
-    const volte = ['cartolerie', 'edicole_cartolerie'].map(id => 1 / di(id).rapporto_mediano);
-    Object.assign(V, {
-      'ric.n': f0(R.province), 'ric.med_usati': f2(di('usati').rapporto_mediano), 'ric.ms_usati': f2(di('usati').ms_rapporto),
-      'ric.ms_editori': f2(di('editori').ms_rapporto), 'ric.stima': f1(R.pesata.ms_stima_per_100k), 'ric.sole': f1(R.pesata.ms_sole_per_100k),
-      'ric.volte_min': f0(d3.min(volte)), 'ric.volte_max': f0(d3.max(volte)), 'ric.cartolerie': f0(R.ms.cartolerie),
-    });
-  }
   const TERR = D.territorio;
   const TERR_ID = {
     'Librerie': 'lib', 'Ristoranti': 'rist', 'Negozi al dettaglio': 'neg', 'Banchi ambulanti': 'amb', 'Persone per impresa': 'pers',
@@ -71,17 +66,14 @@
     'can.ms': f1(D.canali.libreria_ms), 'can.tosc': f1(D.canali.libreria_tosc),
     'st.r2001': f0(ST.serie.find(s => s.anno === 2001).rango),
   });
+  IS.posti_anno.forEach(p => { V['is.p' + p.anno] = f0(p.posto); });
+  V['ctl.certe'] = f0(D.controlli.certe); V['ctl.dubbie'] = f0(D.controlli.dubbie); V['ctl.osm'] = f0(D.controlli.osm);
+  V['fr.piu'] = f0(IS.fragile.istat_piu1); V['fr.meno'] = f0(IS.fragile.istat_meno1);
   D.lettura.reti.forEach(r => { V['lett.' + r.nome] = f1(r.pct); });
-  {
-    const S = D.lunigiana.stats, P = D.lunigiana.pontremoli;
-    Object.assign(V, {
-      'lun.pont_n': f0(P.librerie), 'lun.resto_n': f0(P.resto_librerie),
-      'lun.far_osm_q': f0(S.lontani_osm.quota * 100) + '%', 'lun.far_ver_q': f0(S.lontani_ver.quota * 100) + '%',
-    });
-  }
   {
     const B = D.biblioteche, ms = B.reti.find(r => r.nome === MSN);
     Object.assign(V, {
+      'bib.ms.condato': f0(ms.con_dato), 'bib.ms.comuni': f0(ms.comuni),
       'bib.ms.imp': f1(ms.impatto), 'bib.tos.imp': f1(B.toscana.impatto), 'bib.ms.pre': f2(ms.prestito), 'bib.tos.pre': f2(B.toscana.prestito),
     });
   }
@@ -251,61 +243,6 @@
     };
   }
 
-  /* ---------- scena 6: cinque ricette di codici, nessuna torna ---------- */
-  function buildRicette(svg, w, h, ui) {
-    const R = D.ricette, righe = R.ricette;
-    const gA = svg.append('g'), gB = svg.append('g');
-    const stretto = w < 430;
-    const m = { l: 8, r: stretto ? 30 : 44, t: 34, b: 40 }, iw = w - m.l - m.r;
-    const passo = Math.min(84, (h - m.t - m.b) / righe.length), alto = passo * righe.length;
-    const y0 = Math.max(m.t, (h - alto - m.b + m.t) / 2);
-    const g = gA.append('g').attr('transform', `translate(${m.l},${y0})`);
-    // scala logaritmica: 0,5 e 2 stanno alla stessa distanza da 1
-    const x = d3.scaleLog().domain([stretto ? 0.07 : 0.1, 2.6]).range([0, iw]);
-    testo(g, 't', 0, -18, stretto ? 'Numero del Sole diviso la ricetta' : 'Numero del Sole 2012 diviso la ricetta (scala logaritmica)');
-    [0.1, 0.25, 0.5, 2].forEach(v => {
-      g.append('line').attr('class', 'grid').attr('x1', x(v)).attr('x2', x(v)).attr('y1', 0).attr('y2', alto);
-      testo(g, 't', x(v), alto + 16, loc.format('~g')(v), 'middle');
-    });
-    g.append('line').attr('class', 'nat-forte').attr('x1', x(1)).attr('x2', x(1)).attr('y1', -6).attr('y2', alto);
-    testo(g, 'tl', x(1), alto + 16, '1', 'middle');
-    testo(g, 't', x(1), alto + 30, 'stesso numero', 'middle');
-
-    const gMed = g.append('g'), gMs = g.append('g');
-    righe.forEach((r, i) => {
-      const y = i * passo, cy = y + passo * 0.66;
-      testo(g, 'rowname', 0, y + passo * 0.32, r.nome);
-      g.append('line').attr('class', 'filo').attr('x1', 0).attr('x2', iw).attr('y1', cy).attr('y2', cy);
-      const info = () => `<b>${r.nome}</b><br>Massa-Carrara: ${f2(r.ms_rapporto)}<br>Provincia mediana: ${f2(r.rapporto_mediano)}`;
-      const vicini = Math.abs(x(r.ms_rapporto) - x(r.rapporto_mediano)) < 66;
-      const msADestra = r.ms_rapporto >= r.rapporto_mediano;
-      suggerimento(gMed.append('circle').datum(r).attr('class', 'dot-anello').attr('r', 6).attr('cx', x(r.rapporto_mediano)).attr('cy', cy), ui, svg, info);
-      testo(gMed, 't val-med', x(r.rapporto_mediano) + (vicini && msADestra ? -10 : 10), cy + 4, f2(r.rapporto_mediano), vicini && msADestra ? 'end' : 'start');
-      suggerimento(gMs.append('circle').datum(r).attr('class', 'dot dot-ms').attr('r', 6).attr('cx', x(r.ms_rapporto)).attr('cy', cy), ui, svg, info);
-      testo(gMs, 'tl', x(r.ms_rapporto) + (vicini && !msADestra ? -10 : 10), cy + 4, f2(r.ms_rapporto), vicini && !msADestra ? 'end' : 'start');
-    });
-
-    // ultimo passo: la combinazione pesata che va meglio per le altre province
-    barreNominate(gB.append('g').attr('transform', `translate(8,${Math.max(0, h * 0.12)})`), [
-      { l: 'Previsto dai codici', sub: 'pesi scelti sulle altre province', v: R.pesata.ms_stima_per_100k, val: f1(R.pesata.ms_stima_per_100k), cls: 'bar-ns' },
-      { l: 'Il Sole 24 Ore, 2012', sub: 'Massa-Carrara, ogni 100 mila abitanti', v: R.pesata.ms_sole_per_100k, val: f1(R.pesata.ms_sole_per_100k), cls: 'dot-ms' },
-    ], w - 16, h * 0.76, R.pesata.ms_sole_per_100k, ui, svg);
-
-    return {
-      update(s, animate) {
-        const d = dur(animate);
-        fade(gA, s <= 2 ? 1 : 0, d); fade(gB, s === 3 ? 1 : 0, d);
-        gA.style('pointer-events', s <= 2 ? null : 'none');
-        fade(gMed, s >= 1 ? 1 : 0, d); fade(gMs, s >= 2 ? 1 : 0, d);
-        svg.attr('aria-label', s === 3
-          ? `Per Massa-Carrara la combinazione di codici prevede ${f1(R.pesata.ms_stima_per_100k)} librerie ogni 100 mila abitanti, Il Sole ne dava ${f1(R.pesata.ms_sole_per_100k)}.`
-          : 'Rapporto tra il numero del Sole e cinque combinazioni di codici, per Massa-Carrara e per la provincia mediana. Nessuna combinazione porta entrambi a 1.');
-        setLegend(ui.legend, s === 3 ? [] : s === 2 ? [{ cls: 'sw-dot c1', text: MSN }, { cls: 'sw-anello', text: 'Provincia mediana' }]
-          : s === 1 ? [{ cls: 'sw-anello', text: 'Provincia mediana' }] : []);
-      },
-    };
-  }
-
   /* ---------- scena 1: il primato 2012-2025 ---------- */
   function buildRank(svg, w, h, ui) {
     const m = { t: 30, r: Math.max(100, Math.min(120, w * 0.2)), b: 30, l: 34 };
@@ -334,6 +271,15 @@
     testo(gMs, 'tl', iw + 10, y(u.valore) - 2, MSN);
     testo(gMs, 'tl val', iw + 10, y(u.valore) + 15, f1(u.valore));
 
+    // quarto passo: il massimo, la discesa e la seconda provincia del 2025
+    const gCalo = g.append('g');
+    gCalo.append('line').attr('class', 'nat').attr('x1', x(picco.anno)).attr('x2', iw).attr('y1', y(picco.valore)).attr('y2', y(picco.valore));
+    testo(gCalo, 'tl val halo', x(picco.anno), y(picco.valore) + 22, f1(picco.valore), 'middle');
+    gCalo.append('circle').attr('class', 'dot').attr('r', 5).attr('cx', iw).attr('cy', y(seconda.librerie))
+      .style('fill', 'none').style('stroke', 'var(--c2)').style('stroke-width', 2);
+    testo(gCalo, 't', iw + 10, y(seconda.librerie) + 14, seconda.nome);
+    testo(gCalo, 'tl', iw + 10, y(seconda.librerie) + 29, f1(seconda.librerie));
+
     // un'area per anno: il valore si legge con il puntatore
     const passo = iw / (dopo.length - 1);
     suggerimento(g.append('g').selectAll('rect').data(dopo).join('rect').attr('fill', 'transparent')
@@ -344,10 +290,12 @@
       `Grafico a linee: librerie ogni 100 mila abitanti a Massa-Carrara dal 2012 al 2025, da ${f1(dopo[0].valore)} a ${f1(u.valore)}.`,
       'Come sopra: Massa-Carrara è prima in tutte le 14 edizioni.',
       `Come sopra, con la mediana delle province: nel 2025 ${f1(u.mediana)} contro ${f1(u.valore)}.`,
+      `Come sopra: dal massimo del ${picco.anno}, ${f1(picco.valore)}, Massa-Carrara scende a ${f1(u.valore)}. La seconda provincia del 2025, ${seconda.nome}, è a ${f1(seconda.librerie)}.`,
     ];
     function update(s, animate) {
       const d = dur(animate);
-      fade(gPrime, s >= 1 ? 1 : 0, d);
+      fade(gPrime, s >= 1 && s < 3 ? 1 : 0, d);
+      fade(gCalo, s >= 3 ? 1 : 0, d);
       fade(gMed, s >= 2 ? 1 : 0, d);
       setLegend(ui.legend, s >= 2 ? [{ cls: 'sw-line c1', text: MSN }, { cls: 'sw-line med', text: 'Provincia mediana' }] : []);
       svg.attr('aria-label', labels[s]);
@@ -370,7 +318,7 @@
     const xm = (x(2001.5) + x(2011.5)) / 2;
     testo(gBuio, 'tl halo', xm, ih * 0.5, '2002-2011', 'middle');
     const stretto = iw < 430;  // su telefono la fascia e' sottile: parole piu' corte
-    testo(gBuio, 't halo', xm, ih * 0.5 + 16, stretto ? 'niente' : 'Il Sole non conta', 'middle');
+    testo(gBuio, 't halo', xm, ih * 0.5 + 16, stretto ? 'niente' : 'Il Sole 24 Ore non conta', 'middle');
     testo(gBuio, 't halo', xm, ih * 0.5 + 29, stretto ? 'librerie' : 'le librerie', 'middle');
 
     function tratto(dati) {
@@ -410,7 +358,7 @@
 
     const labels = [
       `Grafico a linee: dal 1991 al 2001 Massa-Carrara è tra il ${V['st.min']}° e il ${V['st.max']}° posto per librerie.`,
-      'Come sopra, con una fascia oscurata dal 2002 al 2011: in quegli anni il Sole non conta le librerie.',
+      'Come sopra, con una fascia oscurata dal 2002 al 2011: in quegli anni il Sole 24 Ore non conta le librerie.',
       `Come sopra: dal 2012 Massa-Carrara è prima. Il valore passa da ${V['st.v2001']} a ${V['st.v2012']} librerie ogni 100 mila abitanti.`,
       `Come sopra, con due barre: aumento di ${V['st.diff']} per Massa-Carrara e di ${V['st.med']} per la provincia mediana tra 2001 e 2012.`,
     ];
@@ -479,7 +427,7 @@
     const nodi = [
       { t: 'Impresa', s: ['dichiara l\'attività prevalente:', 'codice 47.61 (libri nuovi)'] },
       { t: 'Registro delle imprese', s: ['tenuto dalle Camere di commercio,', 'infrastruttura di InfoCamere'] },
-      { t: 'Fotografia al 30 settembre', s: ['InfoCamere la dà al Sole;', 'non è un dataset pubblico'] },
+      { t: 'Fotografia al 30 settembre', s: ['InfoCamere la dà al Sole 24 Ore;', 'non è un dataset pubblico'] },
       { t: 'Popolazione', s: ['residenti al 1° gennaio (Istat):', `${f0(N.pop)} nel 2025`] },
       { t: 'Tasso pubblicato', s: ['librerie ogni 100 mila abitanti:', `${f1(N.rate)} nel 2025`] },
     ];
@@ -504,7 +452,7 @@
     const labels = [
       'Schema: l\'impresa dichiara il codice della sua attività prevalente.',
       'Schema: le Camere di commercio tengono il Registro delle imprese e InfoCamere ne estrae una fotografia al 30 settembre.',
-      'Schema: il Sole divide per la popolazione e pubblica il tasso. La definizione non è pubblicata.',
+      'Schema: il Sole 24 Ore divide per la popolazione e pubblica il tasso. La definizione non è pubblicata.',
       `Barre: imprese ricostruite a Massa-Carrara, ${V.n21} nel 2021 e ${V.n25} nel 2025.`,
     ];
     const ACCESI = [[0], [1, 2], [3, 4]], FINO = [0, 2, 4];
@@ -525,13 +473,13 @@
   /* ---------- scena 5: lo stesso anno con Istat ---------- */
   function buildIstat(svg, w, h, ui) {
     const P = IS.province, ms = P.find(p => p.nome === MSN);
-    const gS = svg.append('g'), gD = svg.append('g'), gT = svg.append('g'), gQ = svg.append('g');
+    const gS = svg.append('g'), gD = svg.append('g');
 
     /* A: due colonne di posizioni, una linea per provincia */
     const m = { t: 46, b: 14 }, ih = h - m.t - m.b, xa = w * 0.3, xb = w * 0.7;
     const y = d3.scaleLinear().domain([1, P.length]).range([0, ih]);
     const g = gS.append('g').attr('transform', `translate(0,${m.t})`);
-    testo(g, 'tl', xa, -28, 'Con Il Sole', 'middle');
+    testo(g, 'tl', xa, -28, 'Con Il Sole 24 Ore', 'middle');
     testo(g, 't', xa, -14, 'imprese, 2021', 'middle');
     const hB = g.append('g');
     testo(hB, 'tl', xb, -28, 'Con Istat', 'middle');
@@ -569,168 +517,119 @@
       if (Math.hypot(px - q[0], py - q[1]) > 26 || (!conB && q[0] === xb)) return via();
       anello.style('display', null).attr('cx', q[0]).attr('cy', q[1]);
       const p = q[2], [sx, sy] = d3.pointer(ev, svg.node());
-      ui.tip.show(`<b>${p.nome}</b><br>Sole: ${f1(p.sole)} (${p.r_sole}ª)<br>Istat: ${f1(p.istat)} (${p.r_istat}ª)<br>ogni 100 mila abitanti, 2021`, sx, sy);
+      ui.tip.show(`<b>${p.nome}</b><br>Il Sole 24 Ore: ${f1(p.sole)} (${p.r_sole}ª)<br>Istat: ${f1(p.istat)} (${p.r_istat}ª)<br>ogni 100 mila abitanti, 2021`, sx, sy);
     };
     gS.on('pointermove', indica).on('pointerdown', indica).on('pointerleave', via);
 
-    /* B: quanto il dato del Sole supera quello di Istat */
-    const lw = w - 24;
-    const gd = gD.append('g').attr('transform', 'translate(12,12)');
-    testo(gd, 't', 0, 12, 'Quanto il dato del Sole supera quello di Istat, 2021');
-    barreNominate(gd.append('g').attr('transform', 'translate(0,24)'), [
-      { l: 'Provincia mediana', v: IS.scarto.mediana, val: '+' + V['is.sc_med'], cls: 'fill-g' },
-      { l: MSN, v: IS.scarto.ms, val: '+' + V['is.sc_ms'], cls: 'fill-c1' },
-    ], lw, h - 60, IS.scarto.ms, ui, svg);
-
-    /* C: la stessa provincia nel tempo, con le due fonti */
-    {
-      const mt = { t: 30, r: 16, b: 28, l: 34 }, tw = w - mt.l - mt.r, th = h - mt.t - mt.b;
-      const x = d3.scaleLinear().domain([1990.4, 2025.6]).range([0, tw]);
-      const yy = d3.scaleLinear().domain([0, 20]).range([th, 0]);
-      const gt = gT.append('g').attr('transform', `translate(${mt.l},${mt.t})`);
-      righello(gt, yy, [0, 5, 10, 15, 20], tw);
-      testo(gt, 't', -mt.l + 2, -14, 'Librerie ogni 100 mila abitanti, Massa-Carrara');
-      [1991, 2001, 2012, 2025].forEach(a => testo(gt, 't', x(a), th + 20, a, 'middle'));
-      const linea = d3.line().x(d => x(d.anno)).y(d => yy(d.v));
-      const sole = ST.serie.map(s => ({ anno: s.anno, v: s.valore, f: 'Il Sole 24 Ore' }));
-      const asia = IS.serie.filter(s => s.fonte === 'asia').map(s => ({ anno: s.anno, v: s.per100k, f: 'Istat, registro ASIA', u: s.unita }));
-      const cens = IS.serie.filter(s => s.fonte === 'censimento').map(s => ({ anno: s.anno, v: s.per100k, f: 'Istat, censimento', u: s.unita }));
-      gt.append('path').attr('class', 'ln ln-ms').attr('d', linea(sole.filter(s => s.anno <= 2001)));
-      gt.append('path').attr('class', 'ln ln-ms').attr('d', linea(sole.filter(s => s.anno >= 2012)));
-      gt.append('path').attr('class', 'ln ln-istat').attr('d', linea(asia));
-      const info = d => `<b>${d.anno}, ${d.f}</b><br>${f1(d.v)} ogni 100 mila abitanti${d.u ? '<br>' + d.u + ' librerie' : ''}`;
-      suggerimento(gt.append('g').selectAll('circle').data(sole).join('circle').attr('class', 'dot dot-ms').attr('r', 4.5)
-        .attr('cx', d => x(d.anno)).attr('cy', d => yy(d.v)), ui, svg, info);
-      suggerimento(gt.append('g').selectAll('circle').data(asia).join('circle').attr('class', 'dot dot-istat').attr('r', 4)
-        .attr('cx', d => x(d.anno)).attr('cy', d => yy(d.v)), ui, svg, info);
-      suggerimento(gt.append('g').selectAll('path').data(cens).join('path').attr('class', 'dia dia-ver').attr('d', 'M0,-6L6,0L0,6L-6,0Z')
-        .attr('transform', d => `translate(${x(d.anno)},${yy(d.v)})`), ui, svg, info);
-      const s01 = sole.find(s => s.anno === 2001), c = cens[0];
-      testo(gt, 'tl halo', x(2001), yy(s01.v) - 12, `Sole 2001: ${f1(s01.v)}`, 'end');
-      testo(gt, 'tl halo', x(c.anno) - 2, yy(c.v) + 24, `censimento 2011: ${f1(c.v)}`, 'middle');
-      testo(gt, 't halo', x(2018.5), yy(sole.find(s => s.anno === 2018).v) - 12, 'Il Sole', 'middle');
-      testo(gt, 't halo', x(2022), yy(asia.find(s => s.anno === 2022).v) + 24, 'Istat', 'middle');
-    }
-
-    /* D: quattro conteggi */
-    const gq = gQ.append('g').attr('transform', 'translate(12,4)');
-    barreNominate(gq, [
-      { l: 'Il Sole 24 Ore', sub: 'imprese ricostruite dal tasso, 2025', v: N.sole, val: f0(N.sole), cls: 'fill-c2' },
-      { l: 'Verifica a mano', sub: 'negozi trovati con più fonti, 2026', v: N.verificate, extra: N.dubbie, val: `${N.verificate} + ${N.dubbie} dubbi`, cls: 'fill-c2' },
-      { l: 'Istat', sub: 'sedi con attività prevalente libri, 2024', v: IS.ultimo.unita, val: f0(IS.ultimo.unita), cls: 'fill-c2' },
-      { l: 'OpenStreetMap', sub: 'punti mappati da volontari, 2026', v: N.osm, val: f0(N.osm), cls: 'fill-c2' },
-    ], w - 24 - 46, h - 8, N.verificate + N.dubbie, ui, svg);
+    /* B: quanto il dato del Sole 24 Ore supera quello di Istat */
+    const perc = v => (v > 0 ? '+' : v < 0 ? '−' : '') + f0(Math.abs(v)) + '%';
+    const scarti = P.map(p => ({ p, v: (p.sole / p.istat - 1) * 100 })).sort((a, b) => a.v - b.v);
+    const sx = d3.scaleLinear().domain([Math.min(-40, scarti[0].v), Math.max(130, last(scarti).v)]).range([14, w - 14]);
+    const rr = w < 520 ? 3.2 : 4.5, cy = h * 0.52;
+    // sciame: ogni punto si mette sul primo posto libero sopra o sotto l'asse
+    const messi = [];
+    scarti.forEach(d => {
+      d.x = sx(d.v);
+      for (let k = 0; ; k++) {
+        const dy = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (rr * 2 + 1);
+        if (messi.every(o => Math.hypot(o.x - d.x, o.y - (cy + dy)) >= rr * 2 + 0.6)) { d.y = cy + dy; break; }
+      }
+      messi.push(d);
+    });
+    const alto = d3.min(scarti, d => d.y), basso = d3.max(scarti, d => d.y);
+    const righe = w < 520 ? ['Quanto il dato del Sole 24 Ore', 'supera quello di Istat'] : ['Quanto il dato del Sole 24 Ore supera quello di Istat'];
+    righe.forEach((r, i) => testo(gD, 'tl', 14, 24 + i * 15, r));
+    testo(gD, 't', 14, 25 + righe.length * 15, '2021, un punto per provincia');
+    [[0, 'valori uguali'], [IS.scarto.mediana, 'mediana ' + perc(IS.scarto.mediana)]].forEach(([v, nome], i) => {
+      gD.append('line').attr('class', i ? 'nat' : 'grid').attr('x1', sx(v)).attr('x2', sx(v)).attr('y1', alto - 14).attr('y2', basso + 12);
+      testo(gD, 't halo', sx(v) + (i ? 4 : -4), alto - 20, nome, i ? 'start' : 'end');
+    });
+    [-25, 0, 25, 50, 75, 100, 125].forEach(v => testo(gD, 't', sx(v), basso + 28, perc(v), 'middle'));
+    gD.append('g').selectAll('circle').data(scarti.filter(d => d.p.nome !== MSN)).join('circle').attr('class', 'pt')
+      .attr('r', rr).attr('cx', d => d.x).attr('cy', d => d.y);
+    const mio = scarti.find(d => d.p.nome === MSN), primo = last(scarti);
+    gD.append('circle').attr('class', 'dot dot-ms').attr('r', rr + 2.5).attr('cx', mio.x).attr('cy', mio.y);
+    gD.append('line').attr('class', 'nat').attr('x1', mio.x).attr('x2', mio.x).attr('y1', mio.y + rr + 3).attr('y2', basso + 40);
+    testo(gD, 'tl val', mio.x, basso + 56, `${MSN} ${perc(IS.scarto.ms)}`, 'middle');
+    testo(gD, 't', primo.x, primo.y - 10, `${primo.p.nome} ${perc(primo.v)}`, 'end');
+    suggerimento(gD.append('g').selectAll('circle').data(scarti).join('circle').attr('fill', 'transparent')
+      .attr('r', rr + 3).attr('cx', d => d.x).attr('cy', d => d.y), ui, svg,
+    d => `<b>${d.p.nome}</b><br>Il Sole 24 Ore: ${f1(d.p.sole)}<br>Istat: ${f1(d.p.istat)}<br>scarto: ${perc(d.v)}`);
 
     const labels = [
-      `Posizione delle ${P.length} province per librerie nel 2021 secondo il Sole: Massa-Carrara è prima.`,
+      `Posizione delle ${P.length} province per librerie nel 2021 secondo il Sole 24 Ore: Massa-Carrara è prima.`,
       `Accanto, la posizione secondo Istat: ${V['is.unita']} librerie, ${f1(ms.istat)} ogni 100 mila abitanti contro una mediana di ${V['is.mediana']}.`,
       `Una linea unisce le due posizioni di ogni provincia: Massa-Carrara passa da ${ms.r_sole}ª a ${ms.r_istat}ª.`,
-      `Barre: il dato del Sole supera quello di Istat del ${V['is.sc_med']} nella provincia mediana e del ${V['is.sc_ms']} a Massa-Carrara.`,
-      'Linee nel tempo: i valori del Sole saltano tra 2001 e 2012, quelli di Istat dal 2011 restano vicini a 10.',
-      `Quattro conteggi della provincia: ${N.sole} imprese, ${N.verificate} negozi più ${N.dubbie} dubbi, ${V['is.ultimo']} sedi Istat, ${N.osm} punti OpenStreetMap.`,
+      `Un punto per provincia: il dato del Sole 24 Ore supera quello di Istat del ${V['is.sc_med']} nella provincia mediana e del ${V['is.sc_ms']} a Massa-Carrara, quarta per scarto.`,
     ];
     function update(s, animate) {
       const d = dur(animate);
-      fade(gS, s <= 2 ? 1 : 0, d); fade(gD, s === 3 ? 1 : 0, d); fade(gT, s === 4 ? 1 : 0, d); fade(gQ, s === 5 ? 1 : 0, d);
-      [[gS, s <= 2], [gD, s === 3], [gT, s === 4], [gQ, s === 5]].forEach(([gr, on]) => gr.style('pointer-events', on ? null : 'none'));
+      fade(gS, s <= 2 ? 1 : 0, d); fade(gD, s === 3 ? 1 : 0, d);
+      [[gS, s <= 2], [gD, s === 3]].forEach(([gr, on]) => gr.style('pointer-events', on ? null : 'none'));
       conB = s >= 1;
       fade(hB, s >= 1 ? 1 : 0, d); fade(colB, s >= 1 ? 1 : 0, d); fade(msB, s >= 1 ? 1 : 0, d);
       fade(linee, s >= 2 ? 1 : 0, d); fade(msLinea, s >= 2 ? 1 : 0, d);
       fade(mediane, s === 1 ? 1 : 0, d);
       if (s <= 2) setLegend(ui.legend, [{ cls: 'sw-dot c1', text: MSN }, { cls: 'sw-dot gray', text: 'Altre province (1ª in alto)' }]);
-      else if (s === 4) setLegend(ui.legend, [{ cls: 'sw-line c1', text: 'Il Sole 24 Ore' }, { cls: 'sw-line c2', text: 'Istat, registro' }, { cls: 'sw-dia hollow-o', text: 'Istat, censimento' }]);
-      else setLegend(ui.legend, []);
+      else setLegend(ui.legend, [{ cls: 'sw-dot c1', text: MSN }, { cls: 'sw-dot gray', text: 'Altre province' }]);
       svg.attr('aria-label', labels[s]);
     }
     return { update };
   }
 
-  /* ---------- scena 6: le persone ---------- */
-  function buildPersone(svg, w, h, ui) {
-    const M = IS.ms, P = IS.province;
-    const gA = svg.append('g'), gB = svg.append('g'), gC = svg.append('g');
-    // figura stilizzata: testa e busto, dentro un quadrato di lato s
-    const figura = (g, x, y, s, cls) => {
-      const f = g.append('g').attr('class', cls).attr('transform', `translate(${x},${y})`);
-      f.append('circle').attr('cx', s / 2).attr('cy', s * 0.24).attr('r', s * 0.2);
-      f.append('path').attr('d', `M${s * 0.14},${s}v${-s * 0.2}a${s * 0.36},${s * 0.32} 0 0 1 ${s * 0.72},0v${s * 0.2}z`);
-      return f;
-    };
+  /* ---------- posizioni anno per anno con le due fonti ---------- */
+  function buildAnni(svg, w, h, ui) {
+    const stretto = w < 520;
+    const m = { t: 30, r: stretto ? 14 : 138, b: 30, l: 34 }, iw = w - m.l - m.r, ih = h - m.t - m.b;  // sul telefono i nomi stanno in legenda
+    const x = d3.scaleLinear().domain([2012, 2025]).range([6, iw]);
+    const y = d3.scaleLinear().domain([1, 18]).range([8, ih - 8]);
+    const g = svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
+    righello(g, y, [1, 5, 10, 15], iw, v => v + 'ª');
+    const scelti = [2012, 2016, 2021, 2024];
+    dopo.forEach(d => { if (!stretto || [2012, 2015, 2018, 2021, 2025].includes(d.anno)) testo(g, 't', x(d.anno), ih + 20, d.anno, 'middle'); });
+    testo(g, 't', -m.l + 2, -14, 'Posizione di Massa-Carrara');
 
-    /* A: 19 librerie e 32 persone, contate separatamente */
-    {
-      const col = 10, lato = Math.min(36, (w - 24) / (col * 1.34)), passo = lato * 1.34;
-      const n = M.unita, p = Math.round(M.addetti);
-      const alt = 22 + Math.ceil(n / col) * passo + 34 + Math.ceil(p / col) * passo;
-      const g = gA.append('g').attr('transform', `translate(${(w - col * passo) / 2},${Math.max(4, (h - alt) / 2)})`);
-      testo(g, 'tl', 0, 12, `${n} librerie`);
-      d3.range(n).forEach(i => g.append('rect').attr('class', 'bottega').attr('width', lato).attr('height', lato)
-        .attr('x', (i % col) * passo).attr('y', 22 + Math.floor(i / col) * passo));
-      const y1 = 22 + Math.ceil(n / col) * passo + 22;
-      testo(g, 'tl', 0, y1, `${p} persone, titolari compresi`);
-      d3.range(p).forEach(i => figura(g, (i % col) * passo, y1 + 10 + Math.floor(i / col) * passo, lato, 'persona'));
-    }
+    const gSole = g.append('g'), gIstat = g.append('g'), gNum = g.append('g'), gFr = g.append('g');
+    gSole.append('path').attr('class', 'ln ln-ms').attr('d', d3.line().x(d => x(d.anno)).y(d => y(d.rango))(dopo));
+    gSole.selectAll('circle').data(dopo).join('circle').attr('class', 'dot dot-ms').attr('r', stretto ? 4 : 5)
+      .attr('cx', d => x(d.anno)).attr('cy', d => y(d.rango));
+    if (!stretto) testo(gSole, 'tl val', iw + 10, y(1) + 4, 'Il Sole 24 Ore');
 
-    /* B: la libreria media, qui e in Italia */
-    {
-      const meta = w / 2, s = Math.min(54, (meta - 30) / 3.3);
-      const defs = gB.append('defs');
-      [[MSN, M.per_unita, 'persona', 0], ['Italia', M.italia_per_unita, 'persona grigia', 1]].forEach(([nome, v, cls, k]) => {
-        const g = gB.append('g').attr('transform', `translate(${meta * k + meta / 2},${h / 2})`);
-        const quanti = Math.ceil(v), larg = quanti * s * 1.1;
-        g.append('rect').attr('class', 'bottega vuota').attr('x', -larg / 2 - 10).attr('y', -s / 2 - 12).attr('width', larg + 20).attr('height', s + 24);
-        d3.range(quanti).forEach(i => {
-          const quota = Math.min(1, v - i), px = -larg / 2 + i * s * 1.1 + s * 0.05, id = `quota-${k}-${i}`;
-          figura(g, px, -s / 2, s, 'persona sagoma');
-          defs.append('clipPath').attr('id', id).append('rect').attr('x', 0).attr('y', 0).attr('width', s * quota).attr('height', s);
-          figura(g, px, -s / 2, s, cls).attr('clip-path', `url(#${id})`);
-        });
-        testo(g, 'numero', 0, -s / 2 - 28, f1(v), 'middle');
-        testo(g, 'tl', 0, s / 2 + 34, nome, 'middle');
-        testo(g, 't', 0, s / 2 + 50, 'persone per libreria', 'middle');
-      });
-    }
+    const P = IS.posti_anno, linea = d3.line().x(d => x(d.anno)).y(d => y(d.posto));
+    gIstat.append('path').attr('class', 'ln ln-istat').style('stroke-dasharray', '4 5').attr('d', linea(P.filter(p => p.anno <= 2019)));
+    gIstat.append('path').attr('class', 'ln ln-istat').attr('d', linea(P.filter(p => p.anno >= 2019)));
+    gIstat.selectAll('circle').data(P).join('circle').attr('class', 'dot dot-istat').attr('r', stretto ? 4 : 5)
+      .attr('cx', d => x(d.anno)).attr('cy', d => y(d.posto))
+      .style('fill', d => (d.approssimata ? 'var(--surface)' : null)).style('stroke', d => (d.approssimata ? 'var(--c2)' : null));
+    if (!stretto) testo(gIstat, 'tl', iw + 10, y(last(P).posto) + 4, 'Istat');
+    P.forEach(p => {
+      if (!stretto || scelti.includes(p.anno)) testo(gNum, 'tl halo', x(p.anno), y(p.posto) + 19, p.posto + 'ª', 'middle');
+    });
 
-    /* C: la stessa classifica, contando negozi e contando persone */
-    {
-      const m = { l: 14, r: 14 }, iw = w - m.l - m.r, meta = h / 2;
-      const fila = (k, top, titolo, rango, mediana, valMs) => {
-        const base = top + meta - 30;
-        const g = gC.append('g').attr('transform', `translate(${m.l},0)`);
-        const x = d3.scaleLinear().domain([0, d3.max(P, p => p[k])]).nice().range([0, iw]);
-        testo(g, 'tl', 0, top + 14, titolo);
-        testo(g, 't', 0, top + 29, `${MSN}: ${f1(valMs)}, ${rango}ª su ${P.length}`);
-        g.append('line').attr('class', 'axis').attr('x1', 0).attr('x2', iw).attr('y1', base).attr('y2', base);
-        x.ticks(5).forEach(v => testo(g, 't', x(v), base + 16, v, 'middle'));
-        // punti impilati senza sovrapporsi
-        const r = Math.max(2.2, Math.min(3.6, iw / 170)), messi = [];
-        const punti = [...P].sort((a, b) => (b.nome === MSN) - (a.nome === MSN) || a[k] - b[k]).map(p => {
-          const px = x(p[k]);
-          let py = base - r - 1;
-          while (messi.some(q => (q[0] - px) ** 2 + (q[1] - py) ** 2 < (2 * r + 0.4) ** 2)) py -= 1;
-          messi.push([px, py]);
-          return { p, px, py };
-        });
-        g.append('line').attr('class', 'nat').attr('x1', x(mediana)).attr('x2', x(mediana)).attr('y1', top + 40).attr('y2', base);
-        testo(g, 't halo', x(mediana) + 5, top + 46, `mediana ${f1(mediana)}`);
-        suggerimento(g.selectAll('circle').data(punti).join('circle').attr('class', q => 'pt' + (q.p.nome === MSN ? ' ms' : ''))
-          .attr('cx', q => q.px).attr('cy', q => q.py).attr('r', q => (q.p.nome === MSN ? r + 2.5 : r)).raise(), ui, svg,
-        q => `<b>${q.p.nome}</b><br>${f1(q.p[k])} ogni 100 mila abitanti`);
-        g.selectAll('circle.ms').raise();
-      };
-      fila('istat', 0, 'Librerie ogni 100 mila abitanti', M.posto, M.mediana, M.per100k);
-      fila('addetti', meta, 'Persone che ci lavorano ogni 100 mila', M.posto_addetti, M.mediana_addetti, M.addetti_per100k);
-    }
+    // terzo passo: dove finirebbe il 2021 di Istat con una libreria in più o in meno
+    const x21 = x(2021), su = y(IS.fragile.istat_piu1), giu = y(IS.fragile.istat_meno1);
+    gFr.append('line').attr('class', 'nat-forte').attr('x1', x21).attr('x2', x21).attr('y1', su).attr('y2', giu);
+    [[su, `+1 libreria: ${IS.fragile.istat_piu1}ª`], [giu, `−1 libreria: ${IS.fragile.istat_meno1}ª`]].forEach(([yy, s]) => {
+      gFr.append('line').attr('class', 'nat-forte').attr('x1', x21 - 7).attr('x2', x21 + 7).attr('y1', yy).attr('y2', yy);
+      testo(gFr, 'tl halo', x21 - 12, yy + 4, s, 'end');
+    });
 
+    const passo = (x(2025) - x(2012)) / 13;
+    suggerimento(g.append('g').selectAll('rect').data(dopo).join('rect').attr('fill', 'transparent')
+      .attr('x', d => x(d.anno) - passo / 2).attr('y', 0).attr('width', passo).attr('height', ih), ui, svg,
+    d => { const p = P.find(q => q.anno === d.anno);
+      return `<b>${d.anno}</b><br>Il Sole 24 Ore: ${d.rango}ª<br>Istat: ${p ? p.posto + 'ª su ' + p.n + (p.approssimata ? ' (approssimata)' : '') : 'non disponibile'}`; });
+
+    const elenco = P.map(p => `${p.anno} ${p.posto}ª`).join(', ');
     const labels = [
-      `Disegno: ${V['is.unita']} quadrati per le librerie e ${V['is.addetti']} figure per le persone che ci lavorano.`,
-      `La libreria media: ${V['is.per_unita']} persone a Massa-Carrara, ${V['is.it_per_unita']} in Italia.`,
-      `Due distribuzioni delle province: per librerie Massa-Carrara è ${V['is.posto']}ª, per persone che ci lavorano ${V['is.posto_addetti']}ª su ${V['is.n']}.`,
+      'Posizione di Massa-Carrara per librerie secondo Il Sole 24 Ore: prima in ogni edizione dal 2012 al 2025.',
+      `Come sopra, con le posizioni secondo Istat: ${elenco}.`,
+      `Come sopra: nel 2021, secondo Istat, una libreria in più porterebbe la provincia al ${IS.fragile.istat_piu1}° posto, una in meno al ${IS.fragile.istat_meno1}°.`,
     ];
     function update(s, animate) {
       const d = dur(animate);
-      [gA, gB, gC].forEach((gr, i) => { fade(gr, s === i ? 1 : 0, d); gr.style('pointer-events', s === i ? null : 'none'); });
-      setLegend(ui.legend, s === 2 ? [{ cls: 'sw-dot c1', text: MSN }, { cls: 'sw-dot gray', text: 'Altre province' }] : []);
+      fade(gIstat, s >= 1 ? 1 : 0, d); fade(gNum, s === 1 ? 1 : 0, d); fade(gFr, s === 2 ? 1 : 0, d);
+      setLegend(ui.legend, [{ cls: 'sw-line c1', text: 'Il Sole 24 Ore' }].concat(s >= 1 ? [{ cls: 'sw-line c2', text: 'Istat' }] : []));
       svg.attr('aria-label', labels[s]);
     }
     return { update };
@@ -800,80 +699,6 @@
       fade(gS.select('.rho'), s === 1 ? 1 : 0, d);
       setLegend(ui.legend, s <= 1 ? [{ cls: 'sw-dot c1', text: MSN }, { cls: 'sw-dot gray', text: 'Una provincia' }]
         : [{ cls: 'sw-dot gray', text: 'Relazione significativa' }, { cls: 'sw-dot hollow-g', text: 'Non significativa' }]);
-      svg.attr('aria-label', labels[s]);
-    }
-    return { update };
-  }
-
-  /* ---------- scena 9: Pontremoli e la Lunigiana ---------- */
-  function buildLunigiana(svg, w, h, ui) {
-    const Lg = D.lunigiana, C = Lg.comuni, S = Lg.stats;
-    const byCode = new Map(C.map(c => [c.code, c]));
-    const DIA = 'M0,-5.5L5.5,0L0,5.5L-5.5,0Z';
-    const gMap = svg.append('g');
-    const proj = d3.geoMercator().fitExtent([[8, 8], [w - 8, h - 8]], Lg.geo), gp = d3.geoPath(proj);
-    const bins = [2, 5, 10, 15], pcts = [10, 28, 48, 70, 92];
-    const binOf = v => bins.filter(b => v >= b).length;
-    const mix = p => `color-mix(in oklab, var(--c2) ${p}%, var(--surface))`;
-    const shapes = gMap.append('g').selectAll('path').data(Lg.geo.features).join('path').attr('class', 'com').attr('d', gp)
-      .on('pointermove', (ev, f) => {
-        const c = byCode.get(f.properties.code), [sx, sy] = d3.pointer(ev, svg.node());
-        ui.tip.show(`<b>${c.nome}</b><br>${f0(c.pop)} abitanti<br>librerie: ${c.osm} su OpenStreetMap, ${c.ver} con la verifica<br>libreria più vicina: ${f1(c.d_osm)} km (OSM), ${f1(c.d_ver)} km (verificata)`, sx, sy);
-      }).on('pointerleave', () => ui.tip.hide());
-    // fuori dalla Lunigiana (Massa, Carrara, Montignoso) i comuni restano in secondo piano
-    shapes.classed('fuori', f => !byCode.get(f.properties.code).lunigiana);
-    const mulazzo = Lg.geo.features.find(f => f.properties.nome === 'Mulazzo');
-    const gHi = gMap.append('g').style('pointer-events', 'none');
-    gHi.append('path').attr('class', 'com-hi').attr('d', gp(mulazzo));
-    const gPts = gMap.append('g').style('pointer-events', 'none');
-    const gOsm = gPts.append('g'), gVer = gPts.append('g');
-    Lg.punti.librerie_osm.forEach(p => gOsm.append('path').attr('class', 'dia dia-osm').attr('d', DIA).attr('transform', `translate(${proj(p)})`));
-    C.filter(c => c.ver > 0).forEach(c => {
-      const [x, y] = proj([c.lon, c.lat]);
-      gVer.append('path').attr('class', 'dia dia-ver').attr('d', DIA).attr('transform', `translate(${x},${y}) scale(1.3)`);
-      testo(gVer, 'tl halo val', x + 10, y - 7, c.ver);
-      gVer.selectAll(':scope > :nth-last-child(-n+2)').classed('fuori', !c.lunigiana);
-    });
-    const gLab = gMap.append('g').style('pointer-events', 'none');
-    const labs = ['Pontremoli', 'Aulla', 'Fivizzano', 'Licciana Nardi'].map(n => {
-      const f = Lg.geo.features.find(q => q.properties.nome === n), [x, y] = gp.centroid(f);
-      const t = gLab.append('text').attr('text-anchor', 'middle').attr('x', x).attr('y', y + 16);
-      t.append('tspan').attr('class', 'tl halo').text(n);
-      return { n, t, c: byCode.get(f.properties.code), k: t.append('tspan').attr('class', 't halo').attr('x', x).attr('dy', 13) };
-    });
-    {
-      const [x, y] = gp.centroid(mulazzo);
-      testo(gHi, 'tl halo', x, y - 2, 'Mulazzo', 'middle');
-      testo(gHi, 't halo', x, y + 12, '(Montereggio)', 'middle');
-    }
-    const gKey = gMap.append('g').attr('transform', `translate(10,${h - 40})`);
-    testo(gKey, 't', 0, -6, 'Distanza dalla libreria più vicina');
-    pcts.forEach((p, i) => gKey.append('rect').attr('x', i * 34).attr('width', 32).attr('height', 9).attr('rx', 2).style('fill', mix(p)));
-    bins.forEach((t, i) => testo(gKey, 't', (i + 1) * 34 - 1, 22, t, 'middle'));
-    testo(gKey, 't', 5 * 34 + 2, 22, 'km');
-
-    function paint(osm) {
-      shapes.style('fill', f => { const c = byCode.get(f.properties.code); return mix(pcts[binOf(osm ? c.d_osm : c.d_ver)]); });
-      labs.forEach(({ n, t, c, k }) => {
-        const v = osm ? c.d_osm : c.d_ver;
-        k.text(v < 0.05 ? 'in comune' : `${f1(v)} km`);
-        t.style('display', n === 'Licciana Nardi' && !osm ? 'none' : null);
-      });
-    }
-    const labels = [
-      `Mappa della provincia di Massa-Carrara con le librerie verificate a mano: ${Lg.pontremoli.librerie} a Pontremoli, ${Lg.pontremoli.resto_librerie} nel resto della Lunigiana.`,
-      'Come sopra, con il comune di Mulazzo, dove si trova Montereggio, messo in evidenza.',
-      `Mappa colorata per distanza dalla libreria più vicina secondo OpenStreetMap: ${V['lun.far_osm_q']} degli abitanti della Lunigiana a più di 10 km.`,
-      `Come sopra con la verifica a mano: ${V['lun.far_ver_q']} degli abitanti a più di 10 km (${S.lontani_ver.comuni} comuni).`,
-    ];
-    function update(s, animate) {
-      const d = dur(animate), osm = s === 2;
-      paint(osm);
-      fade(gHi, s === 1 ? 1 : 0, d);
-      fade(gLab, s === 1 ? 0 : 1, d);
-      fade(gOsm, osm ? 1 : 0, d);
-      fade(gVer, osm ? 0 : 1, d);
-      setLegend(ui.legend, osm ? [{ cls: 'sw-dia o', text: 'Libreria su OpenStreetMap' }] : [{ cls: 'sw-dia hollow-o', text: 'Librerie verificate a mano (numero)' }]);
       svg.attr('aria-label', labels[s]);
     }
     return { update };
@@ -1028,12 +853,11 @@
     D.assorbimento.map(a => [a.anno, f1(a.indice), a.anomalo ? 'valori anomali' : '']));
   table('tbl-nasce', ['Anno', 'Imprese ricostruite', 'Tipo', 'Popolazione Istat', 'Tasso per 100 mila'],
     D.conteggi.map(c => [c.anno, c.n, c.esatto ? 'numero intero esatto' : 'stima', f0(c.pop), f2(c.rate)]));
-  table('tbl-istat', ['Provincia (2021)', 'Sole, per 100 mila', 'Posizione', 'Istat, per 100 mila', 'Posizione'],
+  table('tbl-istat', ['Provincia (2021)', 'Il Sole 24 Ore, per 100 mila', 'Posizione', 'Istat, per 100 mila', 'Posizione'],
     [...IS.province].sort((a, b) => a.r_istat - b.r_istat).map(p => [p.nome, f2(p.sole), p.r_sole + 'ª', f2(p.istat), p.r_istat + 'ª']));
-  table('tbl-istat2', ['Anno (Istat, Massa-Carrara)', 'Fonte', 'Librerie', 'Per 100 mila'],
-    IS.serie.map(s => [s.anno, s.fonte === 'asia' ? 'registro ASIA' : 'censimento', s.unita, f2(s.per100k)]));
-  table('tbl-persone', ['Provincia (Istat, 2021)', 'Librerie per 100 mila', 'Persone per 100 mila', 'Posizione per persone'],
-    [...IS.province].sort((a, b) => a.r_addetti - b.r_addetti).map(p => [p.nome, f2(p.istat), f2(p.addetti), p.r_addetti + 'ª']));
+  table('tbl-istat2', ['Anno (Istat, Massa-Carrara)', 'Fonte', 'Librerie', 'Per 100 mila', 'Posizione Istat', 'Posizione Il Sole 24 Ore'],
+    IS.serie.filter(s => s.fonte === 'asia').map(s => { const p = IS.posti_anno.find(q => q.anno === s.anno), so = dopo.find(q => q.anno === s.anno);
+      return [s.anno, 'registro ASIA', s.unita, f2(s.per100k), p.posto + 'ª su ' + p.n + (p.approssimata ? ' (approssimata)' : ''), so.rango + 'ª']; }));
   table('tbl-reading', ['Rete', 'Interviste', 'Lettori', 'Intervallo al 95%', 'Diversa dalla media toscana'],
     [...D.lettura.reti].sort((a, b) => b.pct - a.pct).map(r => [r.nome, r.n, f1(r.pct) + '%', `${f1(r.lo)}-${f1(r.hi)}%`, r.distinta ? 'sì' : 'no']));
   table('tbl-bib', ['Rete', 'Utenti attivi ogni 100 abitanti', 'Prestiti pro capite', 'Comuni con dato', 'Nota'],
@@ -1045,18 +869,69 @@
     D.qdv.scatter.map(p => [p.nome, p.rango + 'ª', f2(p.punteggio), f2(p.librerie)]));
   table('tbl-qdv2', ['Indicatore', 'Correlazione di rango con le librerie', 'Posizione di Massa-Carrara su 107'],
     D.qdv.barre.map(b => [b.completo, signed2(b.rho), b.rango_ms + 'ª']));
-  table('tbl-lun', ['Comune', 'Abitanti (Istat 2025)', 'Librerie OpenStreetMap', 'Librerie con la verifica', 'Libreria più vicina, OSM (km)', 'Libreria più vicina, verificata (km)', 'Controllato a mano'],
-    [...D.lunigiana.comuni].sort((a, b) => b.pop - a.pop).map(c => [c.nome, f0(c.pop), c.osm, c.ver, f1(c.d_osm), f1(c.d_ver), c.controllato ? 'sì' : 'no']));
-
   table('tbl-terr', ['Indicatore', MSN, 'Provincia mediana', 'Unità', 'Posizione (1ª = valore più alto)', 'Fonte e anno'],
     D.territorio.voci.map(v => [v.nome, fmtDec(v.valore, v.dec), fmtDec(v.mediana, v.dec), v.unita, `${v.posto}ª su ${v.n}`, v.fonte]));
 
-  table('tbl-ricette',['Ricetta (censimento 2011)', 'Sedi a Massa-Carrara', 'Per 100 mila', 'Sole ÷ ricetta, Massa-Carrara', 'Sole ÷ ricetta, provincia mediana', 'Errore mediano'],
-    D.ricette.ricette.map(r => [r.nome, f0(r.ms_unita), f1(r.ms_per_100k), f2(r.ms_rapporto), f2(r.rapporto_mediano), f0(r.errore_mediano_pct) + '%']));
+  /* ---------- due mappe d'Italia: la stessa scala per il conto del Sole 24 Ore e per quello di Istat ---------- */
+  (function italia() {
+    const GEO = window.ITALIA_DATA, host = [...document.querySelectorAll('.it-map')];
+    if (!GEO || !host.length) return;
+    const val = new Map(IS.province.map(p => [p.nome, p]));
+    const soglie = [5, 7, 9, 11, 13], PCT = [16, 30, 45, 62, 80, 100];
+    const mix = p => `color-mix(in oklab, var(--c2) ${p}%, var(--surface))`;
+    const nomi = soglie.map((s, i) => (i === 0 ? `< ${s}` : `${soglie[i - 1]}-${s}`)).concat([`≥ ${last(soglie)}`]);
+    document.getElementById('it-legend').innerHTML = '<div class="row">' +
+      PCT.map((p, i) => `<span><i class="mp-sw" style="background:${mix(p)}"></i>${nomi[i]}</span>`).join('') +
+      '<span><i class="mp-sw nd"></i>esclusa dal confronto</span></div>';
+
+    host.forEach((el, n) => {
+      const fonte = el.dataset.fonte, rango = 'r_' + fonte, tip = makeTip(el);
+      const ms = val.get(MSN);
+      let W = 0;
+      function draw() {
+        const w = Math.min(Math.round(el.clientWidth), 440), h = Math.round(w * 1.22);
+        if (w < 100 || w === W) return;
+        W = w; el.querySelectorAll('svg').forEach(s => s.remove());
+        const svg = d3.select(el).insert('svg', ':first-child').attr('width', w).attr('height', h).attr('role', 'img')
+          .attr('aria-label', `Mappa delle province italiane, librerie ogni 100 mila abitanti nel 2021 secondo ${fonte === 'sole' ? 'Il Sole 24 Ore' : 'Istat'}. Massa-Carrara: ${f1(ms[fonte])}, ${ms[rango]}ª. I valori sono nella tabella dei dati del capitolo.`);
+        const pat = svg.append('defs').append('pattern').attr('id', 'nd-it' + n).attr('width', 5).attr('height', 5).attr('patternUnits', 'userSpaceOnUse').attr('patternTransform', 'rotate(45)');
+        pat.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 5).style('stroke', 'var(--axis)').style('stroke-width', 1.6);
+        const proj = d3.geoMercator().fitSize([w, h], GEO), path = d3.geoPath(proj);
+        svg.append('g').selectAll('path').data(GEO.features).join('path').attr('class', 'it-p').attr('d', path)
+          .style('fill', f => (f.properties.n ? mix(PCT[soglie.filter(s => val.get(f.properties.n)[fonte] >= s).length]) : `url(#nd-it${n})`))
+          .on('pointermove', (ev, f) => {
+            const p = val.get(f.properties.n), [sx, sy] = d3.pointer(ev, el);
+            tip.show(p ? `<b>${p.nome}</b><br>${f1(p[fonte])} librerie ogni 100 mila abitanti<br>${p[rango]}ª su ${IS.province.length}` : `<b>${f.properties.t}</b><br>esclusa dal confronto`, sx, sy);
+          })
+          .on('pointerleave', () => tip.hide());
+        const mia = GEO.features.find(f => f.properties.n === MSN), [cx, cy] = path.centroid(mia);
+        svg.append('path').datum(mia).attr('class', 'it-ms').attr('d', path);
+        const ly = cy + h * 0.17;
+        svg.append('line').attr('class', 'it-filo').attr('x1', cx - 2).attr('y1', cy + 5).attr('x2', Math.max(14, cx - w * 0.14)).attr('y2', ly - 14);
+        testo(svg, 'tl val halo', 2, ly, MSN);
+        testo(svg, 'tl halo', 2, ly + 15, `${ms[rango]}ª · ${f1(ms[fonte])}`);
+      }
+      new ResizeObserver(draw).observe(el);
+      draw();
+    });
+  })();
+
+  /* ---------- condivisione ---------- */
+  (function condividi() {
+    const btn = document.getElementById('condividi'), esito = document.getElementById('condividi-esito');
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      const url = location.protocol.startsWith('http') ? location.href.split('#')[0] : 'https://lelevisione.github.io/chi-conta-le-librerie/';
+      try {
+        if (navigator.share) await navigator.share({ title: document.title, url });
+        else { await navigator.clipboard.writeText(url); esito.textContent = 'Indirizzo copiato.'; }
+      } catch (e) { if (e.name !== 'AbortError') esito.textContent = url; }
+    });
+  })();
 
   /* ---------- scrollytelling ---------- */
-  const builders = { rank: buildRank, storia: buildStoria, assorb: buildAssorb, nasce: buildNasce, istat: buildIstat, persone: buildPersone, ricette: buildRicette, territorio: buildTerritorio,
-    reading: buildReading, libraries: buildLibraries, qdv: buildQdv, lunigiana: buildLunigiana };
+  const builders = { anni: buildAnni, rank: buildRank, storia: buildStoria, assorb: buildAssorb, nasce: buildNasce, istat: buildIstat, territorio: buildTerritorio,
+    reading: buildReading, libraries: buildLibraries, qdv: buildQdv };
   const scrollies = [...document.querySelectorAll('.scrolly')].map(sec => {
     const chart = mountChart(sec, builders[sec.dataset.chart]);
     return { steps: [...sec.querySelectorAll('.step')], chart, cur: -1 };
@@ -1085,7 +960,7 @@
   window.addEventListener('resize', pick);
   pick();
 
-  /* ---------- scena 10: mappa interattiva dei 273 comuni ---------- */
+  /* ---------- capitolo 5: mappa interattiva dei 273 comuni ---------- */
   (function initMappa() {
     const M = window.MAP_DATA, host = document.getElementById('mp-map');
     if (!M || !host) return;
@@ -1105,8 +980,10 @@
     // testi che dipendono dai dati
     const cov = M.province.map(p => p.cop), pmin = M.province.find(p => p.cop === Math.min(...cov)), pmax = M.province.find(p => p.cop === Math.max(...cov));
     const nd = COM.filter(c => c.imp === null).length;
+    const mia = M.province.find(p => p.n === MSN), perAb = [...M.province].sort((a, b) => b.osm / b.pop - a.osm / a.pop);
     document.querySelectorAll('[data-mp]').forEach(el => {
-      el.textContent = { covmin: f0(pmin.cop * 100) + '% (' + pmin.n + ')', covmax: f0(pmax.cop * 100) + '% (' + pmax.n + ')', nodata: f0(nd) }[el.dataset.mp];
+      el.textContent = { covmin: f0(pmin.cop * 100) + '% (' + pmin.n + ')', covmax: f0(pmax.cop * 100) + '% (' + pmax.n + ')', nodata: f0(nd),
+        ms_osm: f0(mia.osm), ms_sole: f0(mia.sole), ms_posto: f0(perAb.indexOf(mia) + 1), n_prov: f0(perAb.length) }[el.dataset.mp];
     });
 
     // controlli
@@ -1122,7 +999,9 @@
       const lb = document.createElement('label'); lb.className = 'ck';
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = state.layers[k];
       cb.addEventListener('change', () => { state.layers[k] = cb.checked; showLayers(); });
-      lb.append(cb, document.createTextNode(t)); lBox.appendChild(lb);
+      const sw = document.createElement('i');  // stesso segno che il punto ha sulla mappa
+      sw.className = { b: 'sw sw-dia o', l: 'sw sw-dot c1', a: 'sw sw-dot hollow-g' }[k];
+      lb.append(cb, sw, document.createTextNode(t)); lBox.appendChild(lb);
     });
     const selProv = document.getElementById('mp-prov'), selCom = document.getElementById('mp-com');
     selProv.innerHTML = '<option value="">Tutta la Toscana</option>' + [...new Set(COM.map(c => c.p))].sort().map(p => `<option>${p}</option>`).join('');
@@ -1222,7 +1101,7 @@
     document.getElementById('mp-out').addEventListener('click', () => svg && svg.transition().duration(reduce ? 0 : 250).call(zoom.scaleBy, 1 / 1.6));
     document.getElementById('mp-reset').addEventListener('click', () => { state.prov = ''; selProv.value = ''; applyProv(false); if (svg) svg.transition().duration(reduce ? 0 : 500).call(zoom.transform, d3.zoomIdentity); });
 
-    table('tbl-mappa-prov', ['Provincia', 'Librerie ogni 100 mila abitanti (Sole 2025)', 'Imprese ricostruite (Sole)', 'Librerie su OpenStreetMap', 'Copertura OSM'],
+    table('tbl-mappa-prov', ['Provincia', 'Librerie ogni 100 mila abitanti (Il Sole 24 Ore, 2025)', 'Imprese ricostruite (Il Sole 24 Ore)', 'Librerie su OpenStreetMap', 'Copertura OSM'],
       M.province.map(p => [p.n, f1(p.tasso), p.sole, p.osm, f0(p.cop * 100) + '%']));
     table('tbl-mappa-com', ['Comune', 'Provincia', 'Abitanti', 'Librerie OSM', 'Biblioteche pubbliche', 'Libreria più vicina (km)', 'Biblioteca più vicina (km)', 'Utenti attivi ogni 100 ab.', 'Prestiti pro capite', 'Ore di apertura'],
       [...COM].sort((a, b) => a.n.localeCompare(b.n, 'it')).map(c => [c.n, c.p, f0(c.pop), c.b, c.lp, f1(c.db), f1(c.dl), c.imp === null ? 'n.d.' : f2(c.imp), c.pre === null ? 'n.d.' : f2(c.pre), c.ore === null ? 'n.d.' : f1(c.ore)]));

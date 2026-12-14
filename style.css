@@ -132,6 +132,8 @@ code { font-family: var(--mono); font-size: 0.95em; color: var(--ink-hi); }
   }
   .rail-nav a::before { content: counter(cap, decimal-leading-zero) "  "; color: var(--dimmer); }
   .rail-nav li:last-child a::before { content: "··  "; }
+  .rail-nav li.extra a { opacity: 0.55; }
+  .rail-nav li.extra a:hover, .rail-nav li.extra a.on { opacity: 1; }
   .rail-nav a:hover, .rail-nav a.on { color: var(--ink-hi); }
   .rail-nav a.on { color: var(--c1); }
   .rail-nav a.on::before { color: var(--c1); }
@@ -202,7 +204,21 @@ code { font-family: var(--mono); font-size: 0.95em; color: var(--ink-hi); }
 }
 .toc a::before { content: counter(cap) "  "; color: var(--dimmer); }
 .toc li:last-child a::before { content: ""; }
+.toc li.extra a { border-style: dashed; }
 .toc a:hover { color: var(--bg); background: var(--ink-hi); border-color: var(--ink-hi); }
+.italia { margin: 24px 0 0; padding: 0 32px; }
+.italia-due { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.italia h3 { font: 700 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-hi); margin: 0 0 8px; }
+.it-map { position: relative; }
+.it-map svg { display: block; margin: 0 auto; }
+.it-p { stroke: var(--bg); stroke-width: 0.6; }
+.it-ms { fill: none; stroke: var(--c1); stroke-width: 2; pointer-events: none; }
+.it-filo { stroke: var(--c1); stroke-width: 1; pointer-events: none; }
+.italia figcaption { font-size: 10px; line-height: 1.5; color: var(--dimmer); }
+@media (min-width: 700px) { .italia-due { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 859px) { .italia { padding-left: 16px; padding-right: 16px; } }
+.bivio { color: var(--ink2); }
+.bivio a { color: var(--ink-hi); }
 /* ---------- capitoli ---------- */
 .chapter { padding-top: clamp(40px, 8vh, 88px); }
 .chapter-head { padding: 0 32px 20px; }
@@ -429,3 +445,12 @@ footer { max-width: 760px; padding: 24px 32px 72px; border-top: 1px solid var(--
   .cue { left: 16px; }
   footer { margin: 48px 16px 0; padding-left: 0; padding-right: 0; }
 }
+
+/* ---------- riquadro dei conteggi fatti a mano ---------- */
+.riquadro { margin: 32px; padding: 22px 24px; border: 1px solid var(--c1); font-size: 12.5px; line-height: 1.6; }
+.riquadro h3 { font: 700 12px var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--c1); margin: 0; }
+.riquadro p { margin: 0 0 8px; }
+.riquadro .riquadro-sotto { color: var(--ink2); margin: 4px 0 18px; }
+.riquadro-due { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px 32px; margin-bottom: 14px; }
+.riquadro .riquadro-n { font: 700 46px/1 var(--mono); color: var(--ink-hi); margin: 0 0 8px; }
+@media (max-width: 860px) { .riquadro { margin: 24px 16px; padding: 18px 16px; } }
